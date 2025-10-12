@@ -6,49 +6,21 @@
 #include <stdexcept>
 #include <map>
 
-struct DataTable {
+// Data structs to store data
+struct DataTable2D {
     std::vector<double> row_headers;   
     std::vector<double> col_headers;   
     std::vector<std::vector<double>> data; 
 };
 
-using TableRow = std::vector<double>;
-using Table = std::vector<TableRow>;
-using TableStack = std::vector<Table>;
-using TableMap3D = std::map<double, TableStack>;
+struct DataTable3D {
+    std::vector<double> sep_headers;
+    std::vector<double> row_headers;   
+    std::vector<double> col_headers;   
+    std::vector<std::vector<std::vector<double>>> data; 
+};
 
-std::vector<std::string> split(const std::string& s, char delimeter, std::vector<double>& vars) {
-    std::vector<std::string> tokens;
-    std::string token;
-    std::istringstream tokenstream(s);
-    while (std::getline(tokenstream, token, delimeter)) {
-        tokens.push_back(token);
-    }
-    return tokens;
-}
-
-Table parse_2d(std::string filename) {
-    std::ifstream data_file(filename);
-    if (!data_file.is_open()) {
-        std::cerr << "Error: cannot open file" << std::endl;
-    }
-    Table data_table; 
-    std::string data_line;
-    double value;
-    while (std::getline(data_file, data_line)) {
-        data_line = trim(data_line);
-        if (data_line.empty()) continue;
-        std::stringstream ss;
-        TableRow row;
-        ss << data_line;
-        while (ss >> value) {
-            row.push_back(value);
-        }
-        data_table.push_back(row);
-    }
-    return data_table;
-}
-
+// helper function to split a string at each instance of a given delimeter
 std::vector<std::string> split(const std::string& s, char delimiter) {
     std::vector<std::string> tokens;
     std::string token;
@@ -59,92 +31,100 @@ std::vector<std::string> split(const std::string& s, char delimiter) {
     return tokens;
 }
 
-TableStack parse_3d(std::string filename, char delimeter) {
+// processes 2d datafile into a table
+bool parse_2d(
+    const std::string& filename, 
+    std::vector<double>& first_col_vector, 
+    std::vector<double>& header_vector, 
+    std::vector<std::vector<double>>& data_matrix) {
+
     std::ifstream data_file(filename);
     if (!data_file.is_open()) {
-        std::cerr << "Error: cannot open file" << std::endl;
-    }
-    TableStack threed_table;
-    std::string file_as_string;
-    data_file >> file_as_string;
-    std::vector<std::string> tables = split(file_as_string, delimeter);
-    for (std::vector<std::string>::iterator vIt_1 = tables.begin(); vIt_1 != tables.end(); ++vIt_1) {
-        Table twod_table;
-        std::string table = *vIt_1;
-        std::vector<std::string> lines = split(*vIt_1, '/n');
-        for (std::vector<std::string>::iterator vIt_2 = lines.begin(); vIt_2 != lines.end(); ++vIt_2) {
-            TableRow row;
-            std::istringstream ss(*vIt_2);
-            double value;
-            while (ss >> value) {
-                row.push_back(value);
-            }
-            twod_table.push_back(row);
-        threed_table.push_back(twod_table);
-        }
-    }
-    return ;
-}
-
-std::string trim(const std::string& str) {
-    size_t first = str.find_first_not_of(" \t\n\r");
-    if (std::string::npos == first) return str;
-    size_t last = str.find_last_not_of(" \t\n\r");
-    return str.substr(first, (last - first + 1));
-}
-
-SimpleTable parseSimpleCSV(std::istream& input) {
-    SimpleTable table;
-    std::string line;
-    while (std::getline(input, line)) {
-        line = trim(line);
-        if (line.empty()) continue;
-
-        std::vector<std::string> tokens = split(line, ',');
-        std::vector<double> row;
-        for (const auto& token : tokens) {
-            if (!token.empty()) {
-                row.push_back(std::stod(token));
+        std::cerr << "Error: cannot open file" << filename << std::endl;
+        return false;
+    } 
+    std::string data_line;
+    std::getline(data_file, data_line);
+    if (std::getline(data_file, data_line)) {
+        std::vector<std::string> header_tokens = split(data_line, ',');
+        for (size_t i = 1; i < header_tokens.size(); ++i) {
+            if (!header_tokens[i].empty()) {
+                header_vector.push_back(std::stod(header_tokens[i]));
             }
         }
-        table.push_back(row);
-    }
-    return table;
-}
-
-InterpolationTable parseInterpolationTableCSV(std::istream& input) {
-     table;
-    std::string line;
-
-    // 1. Skip the first header line (e.g., "M,F,,,,,,")
-    std::getline(input, line);
-
-    // 2. Read the column headers from the second line
-    std::getline(input, line);
-    std::vector<std::string> col_header_tokens = split(trim(line), ',');
-    for (size_t i = 1; i < col_header_tokens.size(); ++i) { // Skip the first element (e.g., "alpha")
-        if(!col_header_tokens[i].empty())
-            table.col_headers.push_back(std::stod(col_header_tokens[i]));
     }
 
-    // 3. Read the data rows
-    while (std::getline(input, line)) {
-        line = trim(line);
-        if (line.empty()) continue;
-
-        std::vector<std::string> tokens = split(line, ',');
-        if (tokens.size() < 2) continue;
-
-        // First element is the row header
-        table.row_headers.push_back(std::stod(tokens[0]));
-
-        // The rest are data
-        std::vector<double> data_row;
+    while (std::getline(data_file, data_line)) {
+        std::vector<std::string> tokens = split(data_line, ',');
+        if (tokens.empty() || tokens[0].empty()) {
+            continue;
+        }
+        first_col_vector.push_back(std::stod(tokens[0]));
+        std::vector<double> row_data;
         for (size_t i = 1; i < tokens.size(); ++i) {
-             if(!tokens[i].empty())
-                data_row.push_back(std::stod(tokens[i]));
+            if (!tokens.empty()) {
+                row_data.push_back(std::stod(tokens[i]));
+            }
         }
-        table.data.push_back(data_row);
     }
-    return table;
+    data_file.close();
+    return true;
+}
+
+// processes a 3d datafile into a table
+bool parse_3d(const std::string& filename, 
+                std::vector<double>& first_col_vector, 
+                std::vector<double>& header_vector, 
+                std::vector<double>& separator_vector,
+                std::vector<std::vector<std::vector<double>>>& data,
+                const std::string separator) {
+    std::ifstream data_file(filename);
+    if (!data_file.is_open()) {
+        std::cerr << "Error: cannot open file" << filename << std::endl;
+        return false;
+    }
+    std::string line;
+    while (data_file) {
+        std::vector<std::vector<double>> current_block;
+        bool block_started = false;
+        while (std::getline(data_file, line)) {
+            if (line.rfind(separator, 0) == 0) {
+                std::vector<std::string> tokens = split(line, ',');
+                if (tokens.size() > 1 && !tokens[1].empty()) {
+                    separator_vector.push_back(std::stod(tokens[1]));
+                    block_started = true;
+                    break;
+                }
+            }
+        }
+        if (!block_started) {break;}
+        std::getline(data_file, line);
+        if (std::getline(data_file, line)) {
+            std::vector<std::string> header_tokens = split(line, ',');
+            for (size_t i = 0; i < header_tokens.size(); ++i) {
+                if (!header_tokens[1].empty()) {
+                    header_vector.push_back(std::stod(header_tokens[1]));
+                }
+            }
+        }
+        std::vector<std::vector<double>> data_matrix;
+        while (std::getline(data_file, line) && !line.empty() && line.rfind(separator, 0) != 0) {
+            std::vector<std::string> tokens = split(line, ',');
+            if (tokens.empty() || tokens[0].empty()) {continue;}
+            first_col_vector.push_back(std::stod(tokens[0]));
+            std::vector<double> row_data;
+            for (size_t i = 1; i < tokens.size(); ++i) {
+                if (!tokens[i].empty()) {
+                    row_data.push_back(std::stod(tokens[i]));
+                }
+            }
+            data_matrix.push_back(row_data);
+        }
+        data.push_back(data_matrix);
+        if (line.rfind(separator, 0) == 0) {
+            data_file.seekg(-(line.length() + 2), std::ios_base::cur);
+        }
+    }
+    data_file.close();
+    return true;
 }
