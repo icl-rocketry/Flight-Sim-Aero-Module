@@ -1,6 +1,5 @@
-#include <iostream>
 #include <vector>
-#include <cstdlib>
+#include <cstddef>
 
 size_t findClosestIndexBelow(const std::vector<double>& vec, double target) {
     size_t idx = 0;
