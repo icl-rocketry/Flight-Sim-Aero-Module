@@ -141,9 +141,45 @@ std::vector<double> get_aero_params(double Mach_n, double AoA, double logRe, Roc
         AoA // should be in degrees but check this
     ); // vortexGeneration.csv 2d
 
-    double Cn =; // Normal force coefficient
-    double Cm =; // Pitching moment coefficent
-    double xcp =; // distance of centre of pressure to nosecone tip
+    // Equations used in this section from ESDU 89008
+    double G = 1.0; // correction factor for non tangent ogive forebodies, assumed 1 for now as it will dpend on rocket composition
+    // Calculating normal force slope
+    double delta_Cna_dstar = 8 * dstarL * ld;
+    double delta_Cnaf = 4.0 * Cf * ld;
+    double Cna = G * K * Cna_invicid + delta_Cna_dstar + delta_Cnaf;
+    // Calculating pitching moment slope
+    double delta_CmaCna = lfd * (Cvf - 0.54); 
+    double delta_Cm0a_dstar = -4.0 * dstarL * pow(ld,2);
+    double delta_Cm0af = -2.0 * Cf * pow(ld,2);
+    double Cm0a = G * K * Cna_invicid * (CmCn + delta_CmaCna) + delta_Cm0a_dstar + delta_Cm0af;
+
+    // Quations used in this ection from ESDU 89014
+    double AoA_rad = AoA * 3.1415 / 180.0;
+    double Cn = Cna * sin(AoA_rad) * cos(AoA_rad) - (2 / 3.1415) * ld * Cpl * Cnc; // Normal force coefficient
+    double Cm0 = Cm0a * sin(AoA_rad) * cos(AoA_rad) - (2 / 3.1415) * pow(ld,2) * Cpl * Ccl * Cnc;
+    double Cm = Cm0 + xml * lfd * Cn; // Pitching moment coefficent
+
+    // Correction factors due to the boat tail from ESDU 87033
+    double delta_Cna;
+    double A = -1.3 * pow(lad,2) + 6.35 * lad - 7.85;
+    if (Mach_n >= 0.0 && Mach_n < 1.0) {
+        delta_Cna = -2.0 * (1 - pow(dbd,2));
+    } else {
+        delta_Cna = (-0.6 - 1.4 * exp(A * pow(Mach_n - 1, 0.8))) * (1 - pow(dbd,2));
+    }
+    double delta_Cdc = (-2.0 - tanh(1.5 * Mach_n * sin(AoA_rad) - 2.4)) * (1 - dbd) * lad;
+    double delta_Cn = delta_Cna * sin(AoA_rad) * cos(AoA_rad) * (1 - pow(sin(AoA_rad), 0.6)) + delta_Cdc * pow(sin(AoA_rad),2);
+    Cn += delta_Cn;
+    double delta_Cm = -delta_Cn * (((L - xm) / D) - 0.5 * lad);
+    Cm += delta_Cm;
+    double xcp; // distance of centre of pressure to nosecone tip
+    if (AoA == 0) {
+        Cm = 0;
+        xcp = -Cm0a / Cna;
+    } else {
+        xcp = xml * ld - Cm / Cn;
+    }
+
     double Mq =; // pitch dampening derivative
     double Cd =; // coefficent of drag
     double Cdp =; // profile drag coefficent 
