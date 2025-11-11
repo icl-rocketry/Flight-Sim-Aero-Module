@@ -1,5 +1,6 @@
 #include <vector>
 #include <cstddef>
+#include <cmath>
 
 size_t findClosestIndexBelow(const std::vector<double>& vec, double target) {
     size_t idx = 0;
@@ -52,4 +53,4 @@ double interp3(
         double R2 = interp2(data_mats[z2], row_headers, col_headers, x, y);
         double val = R2 + (z - z1)/(z2 - z1) * (R1 - R2);
         return val;
-    }
+}
